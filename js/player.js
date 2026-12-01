@@ -46,7 +46,7 @@
   // When the current question's clock ends, by the server's clock.
   function timeUp() {
     const start = G && (G.starts || {})[G.qIndex];
-    return !!(start && Q && Q.n === G.qIndex && be.now() >= start + Q.seconds * 1000);
+    return !!(start && Q && Q.n === G.qIndex && be.clockReady() && be.now() >= start + Q.seconds * 1000);
   }
   function myRow() {
     // In a team game the row belongs to the team, whichever device answered.
@@ -439,8 +439,9 @@
   }
   function tick() {
     if (!G || G.phase !== "question" || !Q) return;
-    // Lock the answer buttons the moment the clock ends.
-    if (timeUp() && !document.getElementById("time-up") && myAnswer(G.qIndex) < 0) return render();
+    // Lock the answer buttons the moment the clock ends, and unlock them if a clock correction
+    // shows the time is not up after all.
+    if (sceneKey.split("|").pop() !== (timeUp() ? "up" : "")) return render();
     const fill = document.getElementById("p-fill");
     if (!fill) return;
     const start = (G.starts || {})[G.qIndex];

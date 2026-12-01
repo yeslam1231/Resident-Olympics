@@ -846,7 +846,7 @@
     if (btn && leftMs <= 0 && btn.textContent !== "Reveal the answer") btn.textContent = "Reveal the answer";
     // Time is up: reveal automatically, after a short grace period so answers tapped at the buzzer
     // on a slow connection still arrive. No wait when everyone has already answered.
-    if (leftMs <= -RO.GRACE_MS || (leftMs <= 0 && everyoneAnswered())) reveal();
+    if (be.clockReady() && (leftMs <= -RO.GRACE_MS || (leftMs <= 0 && everyoneAnswered()))) reveal();
   }
 
   async function boot() {

@@ -168,6 +168,9 @@
         return Date.now();
       },
       sync: async function () {},
+      clockReady: function () {
+        return true;
+      },
       setDoc: async function (path, data, opts) {
         opts = opts || {};
         if (opts.createOnly && cache.has(path)) throw new Error("already-exists");
@@ -226,6 +229,7 @@
     const serverTs = firebase.firestore.FieldValue.serverTimestamp();
     let offset = 0;
     let bestRtt = Infinity;
+    let syncFailed = false;
     // One measurement of the server's clock. A write's round trip is only roughly symmetric, so
     // the measurement with the shortest round trip is the most accurate; keep that one. (The very
     // first write is slow because it also sets up the connection.)
@@ -297,9 +301,15 @@
             const t = (await ref.get({ source: "server" })).get("syncAt");
             if (t instanceof Timestamp) sample(sent, acked, t.toMillis());
           } catch (e) {
+            syncFailed = true; // carry on with this device's own clock
             return;
           }
         }
+      },
+      // True once the server's clock has been measured (or measuring failed). Until then this
+      // device's own clock may be far off, so nothing should act on it.
+      clockReady: function () {
+        return bestRtt < Infinity || syncFailed;
       },
       deleteDoc: function (path) {
         return fs.doc(path).delete();
