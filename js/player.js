@@ -24,6 +24,7 @@
   let confirmTeam = ""; // team the player has been warned is already connected
   let qSubs = {}; // question number -> unsubscribe
   let qCache = {}; // question number -> question document
+  let qImg = {}; // question number -> image loading ahead (kept so the browser finishes it)
   let shownAt = {}; // question number -> when it appeared on this phone (performance.now())
   let fetchingQ = -1; // question number being fetched directly
   let missingSince = 0; // when this phone started waiting for the current question
@@ -227,14 +228,14 @@
     detach();
     const base = "games/" + code;
     const lost = function () { RO.toast("Connection lost. Trying again…", "bad"); };
-    // Measure the server's clock a few times, then once after every question, so this phone's
-    // countdown ends when the server's does.
+    // Measure the server's clock a few times, then again every 10 questions (each measurement
+    // costs database reads), so this phone's countdown ends when the server's does.
     be.sync(base + "/players/" + be.uid, 3);
     let syncedAt = -1;
     unsubs.push(be.onDoc(base, function (d) {
       G = d;
       if (!d) return leave("The host closed this game.");
-      if (d.phase === "reveal" && d.qIndex !== syncedAt) {
+      if (d.phase === "reveal" && d.qIndex !== syncedAt && d.qIndex % 10 === 9) {
         syncedAt = d.qIndex;
         be.sync(base + "/players/" + be.uid, 1);
       }
@@ -264,6 +265,7 @@
     Object.keys(qSubs).forEach(function (k) { qSubs[k](); });
     qSubs = {};
     qCache = {};
+    qImg = {};
     shownAt = {};
     G = null;
     Q = null;
@@ -282,12 +284,15 @@
   // so it is already on the phone when the host starts the clock.
   function watchQuestions() {
     if (!G) return;
-    const want = [Math.max(0, G.qIndex), G.qIndex + 1].filter(function (n) { return n < G.qCount; });
+    // The current question and the next two, so their images (some are large animations) are
+    // already on the phone when they start.
+    const want = [Math.max(0, G.qIndex), G.qIndex + 1, G.qIndex + 2].filter(function (n, i, all) { return n >= 0 && n < G.qCount && all.indexOf(n) === i; });
     Object.keys(qSubs).forEach(function (k) {
       if (want.indexOf(Number(k)) < 0) {
         qSubs[k]();
         delete qSubs[k];
         delete qCache[k];
+        delete qImg[k];
       }
     });
     want.forEach(function (n) {
@@ -296,7 +301,10 @@
         qSubs[n] = be.onDoc("games/" + code + "/questions/" + n, function (d) {
           if (!d) return;
           qCache[n] = d;
-          if (d.image) new Image().src = d.image;
+          if (d.image && (!qImg[n] || qImg[n].getAttribute("src") !== d.image)) {
+            qImg[n] = new Image();
+            qImg[n].src = d.image;
+          }
           if (G && G.qIndex === n) {
             Q = d;
             render();
