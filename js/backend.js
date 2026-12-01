@@ -167,6 +167,7 @@
       now: function () {
         return Date.now();
       },
+      sync: async function () {},
       setDoc: async function (path, data, opts) {
         opts = opts || {};
         if (opts.createOnly && cache.has(path)) throw new Error("already-exists");
@@ -224,6 +225,17 @@
     const Timestamp = firebase.firestore.Timestamp;
     const serverTs = firebase.firestore.FieldValue.serverTimestamp();
     let offset = 0;
+    let bestRtt = Infinity;
+    // One measurement of the server's clock. A write's round trip is only roughly symmetric, so
+    // the measurement with the shortest round trip is the most accurate; keep that one. (The very
+    // first write is slow because it also sets up the connection.)
+    function sample(sent, acked, serverMs) {
+      const rtt = acked - sent;
+      if (rtt <= bestRtt) {
+        bestRtt = rtt;
+        offset = serverMs - (sent + acked) / 2;
+      }
+    }
 
     function toStore(v) {
       if (v === TS) return serverTs;
@@ -269,8 +281,24 @@
           try {
             const snap = await ref.get({ source: "server" });
             const t = snap.get(opts.calibrate);
-            if (t instanceof Timestamp) offset = t.toMillis() - (sent + acked) / 2;
+            if (t instanceof Timestamp) sample(sent, acked, t.toMillis());
           } catch (e) {}
+        }
+      },
+      // Measures the server's clock again by stamping a document this device may write.
+      sync: async function (path, times) {
+        const ref = fs.doc(path);
+        for (let i = 0; i < (times || 1); i++) {
+          if (i) await new Promise(function (r) { setTimeout(r, 400); });
+          try {
+            const sent = Date.now();
+            await ref.set({ syncAt: serverTs }, { merge: true });
+            const acked = Date.now();
+            const t = (await ref.get({ source: "server" })).get("syncAt");
+            if (t instanceof Timestamp) sample(sent, acked, t.toMillis());
+          } catch (e) {
+            return;
+          }
         }
       },
       deleteDoc: function (path) {

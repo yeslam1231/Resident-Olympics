@@ -430,8 +430,16 @@
     code = c;
     const onErr = function (e) { fail(new Error("Lost the live connection: " + (e.code || e.message))); };
     staged = {};
+    // Measure the server's clock a few times, then once after every question, so the countdown
+    // and the automatic reveal follow the server's time closely.
+    be.sync("games/" + c, 3);
+    let syncedAt = -1;
     unsubs.push(be.onDoc("games/" + c, function (d) {
       G = d;
+      if (d && d.phase === "reveal" && d.qIndex !== syncedAt) {
+        syncedAt = d.qIndex;
+        be.sync("games/" + c, 1);
+      }
       if (d && d.phase !== "final") stageQuestion(d.qIndex + 1).catch(function () {});
       liveRender();
     }, onErr));

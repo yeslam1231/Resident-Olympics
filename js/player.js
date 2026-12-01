@@ -225,9 +225,17 @@
     detach();
     const base = "games/" + code;
     const lost = function () { RO.toast("Connection lost. Trying again…", "bad"); };
+    // Measure the server's clock a few times, then once after every question, so this phone's
+    // countdown ends when the server's does.
+    be.sync(base + "/players/" + be.uid, 3);
+    let syncedAt = -1;
     unsubs.push(be.onDoc(base, function (d) {
       G = d;
       if (!d) return leave("The host closed this game.");
+      if (d.phase === "reveal" && d.qIndex !== syncedAt) {
+        syncedAt = d.qIndex;
+        be.sync(base + "/players/" + be.uid, 1);
+      }
       const ti = me && me.team ? (d.teams || []).indexOf(me.team) : -1;
       if (!teamWatch && ti >= 0 && be.mode === "live") {
         // Once another device takes the team over, this device can no longer read the claim.
