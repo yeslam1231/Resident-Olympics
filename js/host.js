@@ -549,8 +549,12 @@
     revealedCount = answersFor(n);
     const rows = RO.computeBoard(P, A, keys(), G.starts || {}, n, G.scoring, teamMode()).rows;
     try {
-      await be.setDoc("games/" + code + "/meta/board", { qIndex: n, rows: rows, count: revealedCount });
-      await be.setDoc("games/" + code, { phase: "reveal", reveal: { correct: q.correct, counts: counts, explanation: q.explanation } }, { merge: true });
+      // Both at once: the screen switches as soon as the change is made here, without waiting
+      // for the scoreboard to reach the server first.
+      await Promise.all([
+        be.setDoc("games/" + code + "/meta/board", { qIndex: n, rows: rows, count: revealedCount }),
+        be.setDoc("games/" + code, { phase: "reveal", reveal: { correct: q.correct, counts: counts, explanation: q.explanation } }, { merge: true }),
+      ]);
     } catch (e) {
       fail(e);
     }
