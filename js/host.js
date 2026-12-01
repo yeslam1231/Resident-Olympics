@@ -852,7 +852,10 @@
     if (btn && leftMs <= 0 && btn.textContent !== "Reveal the answer") btn.textContent = "Reveal the answer";
     // Time is up: reveal automatically, after a short grace period so answers tapped at the buzzer
     // on a slow connection still arrive. No wait when everyone has already answered.
-    if (be.clockReady() && (leftMs <= -RO.GRACE_MS || (leftMs <= 0 && everyoneAnswered()))) reveal();
+    // Until the server's clock has been measured, this laptop's own clock is used with 3 s extra
+    // margin, so a failed measurement can never stop the automatic reveal.
+    const margin = be.clockReady() ? 0 : 3000;
+    if (leftMs <= -RO.GRACE_MS - margin || (leftMs <= -margin && everyoneAnswered())) reveal();
   }
 
   async function boot() {
@@ -885,6 +888,13 @@
     RO.keepAwake();
     RO.watchVersion();
     setInterval(tick, 200);
+    // Browsers slow down timers on pages that are hidden (a background tab, a minimised or covered
+    // window): Chrome down to once a minute. A worker's timer is not slowed, so the clock and the
+    // automatic reveal keep running whether or not the host page is on screen.
+    try {
+      const worker = new Worker(URL.createObjectURL(new Blob(["setInterval(function () { postMessage(0); }, 250);"], { type: "text/javascript" })));
+      worker.onmessage = tick;
+    } catch (e) {}
     render();
   }
   boot();
