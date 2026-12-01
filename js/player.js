@@ -48,7 +48,7 @@
   // When the current question's clock ends, by the server's clock.
   function timeUp() {
     const start = G && (G.starts || {})[G.qIndex];
-    return !!(start && Q && Q.n === G.qIndex && be.clockReady() && be.now() >= start + Q.seconds * 1000);
+    return !!(start && Q && Q.n === G.qIndex && be.clockReady() && be.now() >= start + Q.seconds * 1000 + RO.LOCK_LATE_MS);
   }
   function myRow() {
     // In a team game the row belongs to the team, whichever device answered.

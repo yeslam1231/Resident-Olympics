@@ -432,7 +432,7 @@
     staged = {};
     // Measure the server's clock a few times, then once after every question, so the countdown
     // and the automatic reveal follow the server's time closely.
-    be.sync("games/" + c, 3);
+    be.sync("games/" + c, 5);
     let syncedAt = -1;
     unsubs.push(be.onDoc("games/" + c, function (d) {
       G = d;
@@ -521,7 +521,8 @@
     try {
       // The next question is stored too before this one starts, so phones never wait on a
       // question that does not exist yet.
-      await Promise.all([stageQuestion(n), stageQuestion(n + 1)]);
+      // (Best effort for the next one: phones also fetch a question themselves if it is late.)
+      await Promise.all([stageQuestion(n), stageQuestion(n + 1).catch(function () {})]);
       const starts = {};
       starts[n] = be.TS;
       await be.setDoc("games/" + code, { phase: "question", qIndex: n, reveal: null, starts: starts }, { merge: true });

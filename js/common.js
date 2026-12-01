@@ -12,6 +12,10 @@
   // A phone times its own answer (from the question appearing to the tap), so network delay
   // does not cost speed points. The server accepts that time only within this much of its own.
   RO.MAX_LAG_MS = 2000;
+  // Phones lock this long after the clock ends rather than exactly at zero. A phone's estimate of
+  // the server's clock can be a few tenths of a second off, and a phone should never cut a player
+  // short. The host's grace period and the database still enforce the real deadline.
+  RO.LOCK_LATE_MS = 400;
 
   /* ---------- DOM ---------- */
   // h("div.card.big", {onclick: fn, title: "x"}, child, "text", [more])
@@ -82,7 +86,7 @@
 
   // Site version. A page left open from before an update keeps running the old code, so every
   // page checks version.json and asks to be reloaded when a newer version has been published.
-  RO.VERSION = "2026-12-01-5";
+  RO.VERSION = "2026-12-02-1";
   RO.watchVersion = function () {
     let shown = false;
     async function check() {
