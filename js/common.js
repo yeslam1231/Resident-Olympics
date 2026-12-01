@@ -82,7 +82,7 @@
 
   // Site version. A page left open from before an update keeps running the old code, so every
   // page checks version.json and asks to be reloaded when a newer version has been published.
-  RO.VERSION = "2026-12-01-4";
+  RO.VERSION = "2026-12-01-5";
   RO.watchVersion = function () {
     let shown = false;
     async function check() {

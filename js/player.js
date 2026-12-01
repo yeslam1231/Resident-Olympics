@@ -25,6 +25,8 @@
   let qSubs = {}; // question number -> unsubscribe
   let qCache = {}; // question number -> question document
   let shownAt = {}; // question number -> when it appeared on this phone (performance.now())
+  let fetchingQ = -1; // question number being fetched directly
+  let missingSince = 0; // when this phone started waiting for the current question
 
   function lsGet(k) {
     try {
@@ -437,7 +439,30 @@
     RO.mount(root, viewGame());
     tick();
   }
+  // Safety net: if the live connection has not delivered the current question within a second,
+  // fetch it directly, and keep trying until it arrives.
+  function fetchMissingQuestion() {
+    if (!G || (G.phase !== "question" && G.phase !== "reveal") || G.qIndex < 0 || (Q && Q.n === G.qIndex)) {
+      missingSince = 0;
+      return;
+    }
+    const n = G.qIndex;
+    if (!missingSince) missingSince = Date.now();
+    if (Date.now() - missingSince < 1000 || fetchingQ === n) return;
+    fetchingQ = n;
+    be.getDoc("games/" + code + "/questions/" + n).then(function (d) {
+      if (d && G && G.qIndex === n && !(Q && Q.n === n)) {
+        qCache[n] = d;
+        Q = d;
+        render();
+      }
+    }).catch(function () {}).then(function () {
+      if (fetchingQ === n) fetchingQ = -1;
+      missingSince = Date.now(); // wait another second before trying again
+    });
+  }
   function tick() {
+    fetchMissingQuestion();
     if (!G || G.phase !== "question" || !Q) return;
     // Lock the answer buttons the moment the clock ends, and unlock them if a clock correction
     // shows the time is not up after all.

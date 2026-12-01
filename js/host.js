@@ -519,7 +519,9 @@
     revealing = false;
     revealedCount = -1;
     try {
-      await stageQuestion(n);
+      // The next question is stored too before this one starts, so phones never wait on a
+      // question that does not exist yet.
+      await Promise.all([stageQuestion(n), stageQuestion(n + 1)]);
       const starts = {};
       starts[n] = be.TS;
       await be.setDoc("games/" + code, { phase: "question", qIndex: n, reveal: null, starts: starts }, { merge: true });
