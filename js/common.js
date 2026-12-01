@@ -6,6 +6,12 @@
   RO.LETTERS = ["A", "B", "C", "D", "E"];
   RO.MAX_OPTIONS = 5;
   RO.DEFAULT_SECONDS = 10; // time to answer unless a question says otherwise
+  // After the clock ends, wait this long before revealing, so answers tapped in time on a
+  // slow connection still arrive.
+  RO.GRACE_MS = 1500;
+  // A phone times its own answer (from the question appearing to the tap), so network delay
+  // does not cost speed points. The server accepts that time only within this much of its own.
+  RO.MAX_LAG_MS = 2000;
 
   /* ---------- DOM ---------- */
   // h("div.card.big", {onclick: fn, title: "x"}, child, "text", [more])
@@ -76,7 +82,7 @@
 
   // Site version. A page left open from before an update keeps running the old code, so every
   // page checks version.json and asks to be reloaded when a newer version has been published.
-  RO.VERSION = "2026-11-17-1";
+  RO.VERSION = "2026-12-01-1";
   RO.watchVersion = function () {
     let shown = false;
     async function check() {
@@ -239,12 +245,16 @@
       if (!key || !keys[a.q] || a.q > upto) return;
       const k = key + "|" + a.q;
       const seen = first.get(k);
-      if (!seen || (a.at || 0) < (seen.at || 0)) first.set(k, { key: key, q: a.q, choice: a.choice, at: a.at });
+      if (!seen || (a.at || 0) < (seen.at || 0)) first.set(k, { key: key, q: a.q, choice: a.choice, at: a.at, ms: a.ms });
     });
     first.forEach(function (a) {
       const r = rows.get(a.key);
       const key = keys[a.q];
-      const elapsed = Math.max(0, (a.at || 0) - (starts[a.q] || a.at || 0));
+      // Server time from the clock starting to the answer arriving, which includes network delay.
+      const server = Math.max(0, (a.at || 0) - (starts[a.q] || a.at || 0));
+      // The phone's own time, from the question appearing to the tap, used when it is plausible:
+      // never longer than the server's, and at most MAX_LAG_MS shorter.
+      const elapsed = typeof a.ms === "number" && isFinite(a.ms) ? Math.min(server, Math.max(server - RO.MAX_LAG_MS, a.ms)) : server;
       const ok = a.choice === key.correct;
       const pts = RO.answerPoints(ok, elapsed, key.seconds, key.points, scoring);
       r.score += pts;

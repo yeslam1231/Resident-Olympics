@@ -64,8 +64,10 @@ service cloud.firestore {
         allow delete: if signedIn() && (request.auth.uid == uid || isHost(code));
       }
 
-      // One answer per player per question, only while that question is open,
-      // stamped with the server's clock. Answers can never be changed, and only the host reads them.
+      // One answer per player per question, only while that question is open and at most a short
+      // grace period after its clock ends, stamped with the server's clock. The phone may add its
+      // own timing (ms), which the scoring accepts only within 2 seconds of the server's.
+      // Answers can never be changed, and only the host reads them.
       match /answers/{id} {
         allow read: if isHost(code);
         allow create: if signedIn()
@@ -78,6 +80,10 @@ service cloud.firestore {
           && request.resource.data.at == request.time
           && game(code).phase == 'question'
           && game(code).qIndex == request.resource.data.q
+          && request.time <= game(code).starts[string(request.resource.data.q)]
+               + duration.value(int(get(/databases/$(database)/documents/games/$(code)/questions/$(string(request.resource.data.q))).data.seconds) * 1000 + 2500, 'ms')
+          && (!('ms' in request.resource.data)
+              || (request.resource.data.ms is int && request.resource.data.ms >= 0 && request.resource.data.ms <= 600000))
           && exists(/databases/$(database)/documents/games/$(code)/players/$(request.auth.uid))
           // In a team game only the device holding the team's claim may answer.
           && (game(code).teams.size() == 0

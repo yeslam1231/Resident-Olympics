@@ -795,7 +795,8 @@
           a.textContent = answeredText();
           const btn = document.getElementById("reveal-now");
           const all = everyoneAnswered();
-          btn.textContent = all ? "Reveal the answer" : "Stop the clock";
+          const over = (G.starts || {})[G.qIndex] && be.now() >= G.starts[G.qIndex] + quiz.questions[G.qIndex].seconds * 1000;
+          btn.textContent = all || over ? "Reveal the answer" : "Stop the clock";
           btn.className = "btn" + (all ? " primary big" : "");
         }
         const r = document.getElementById("roster");
@@ -827,10 +828,13 @@
     const fill = document.getElementById("clock-fill");
     if (!fill) return;
     fill.style.width = Math.max(0, Math.min(100, (leftMs / (q.seconds * 1000)) * 100)) + "%";
-    document.getElementById("clock-secs").textContent = String(Math.max(0, Math.ceil(leftMs / 1000)));
+    document.getElementById("clock-secs").textContent = leftMs <= 0 ? "Time's up" : String(Math.ceil(leftMs / 1000));
     document.getElementById("clock").classList.toggle("low", leftMs <= 5000);
-    // Time is up: reveal automatically. A short grace period lets answers tapped at the buzzer arrive.
-    if (leftMs <= -600) reveal();
+    const btn = document.getElementById("reveal-now");
+    if (btn && leftMs <= 0 && btn.textContent !== "Reveal the answer") btn.textContent = "Reveal the answer";
+    // Time is up: reveal automatically, after a short grace period so answers tapped at the buzzer
+    // on a slow connection still arrive. No wait when everyone has already answered.
+    if (leftMs <= -RO.GRACE_MS || (leftMs <= 0 && everyoneAnswered())) reveal();
   }
 
   async function boot() {

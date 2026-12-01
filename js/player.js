@@ -24,6 +24,7 @@
   let confirmTeam = ""; // team the player has been warned is already connected
   let qSubs = {}; // question number -> unsubscribe
   let qCache = {}; // question number -> question document
+  let shownAt = {}; // question number -> when it appeared on this phone (performance.now())
 
   function lsGet(k) {
     try {
@@ -41,6 +42,11 @@
   function myAnswer(n) {
     const v = lsGet("ro-ans-" + code + "-" + n + "-" + be.uid);
     return v == null ? -1 : Number(v);
+  }
+  // When the current question's clock ends, by the server's clock.
+  function timeUp() {
+    const start = G && (G.starts || {})[G.qIndex];
+    return !!(start && Q && Q.n === G.qIndex && be.now() >= start + Q.seconds * 1000);
   }
   function myRow() {
     // In a team game the row belongs to the team, whichever device answered.
@@ -248,6 +254,7 @@
     Object.keys(qSubs).forEach(function (k) { qSubs[k](); });
     qSubs = {};
     qCache = {};
+    shownAt = {};
     G = null;
     Q = null;
     board = null;
@@ -299,10 +306,14 @@
   async function lockIn() {
     const n = G.qIndex;
     if (picked.q !== n || picked.i < 0 || sending) return;
+    if (timeUp()) return render(true);
+    // This phone's own time from the question appearing to the tap, so a slow connection
+    // does not cost speed points.
+    const ms = shownAt[n] ? Math.max(0, Math.round(performance.now() - shownAt[n])) : -1;
     sending = true;
     render(true);
     try {
-      await be.setDoc("games/" + code + "/answers/" + n + "_" + be.uid, { q: n, uid: be.uid, choice: picked.i, team: me.team || "", ti: me.team ? (G.teams || []).indexOf(me.team) : -1, at: be.TS }, { createOnly: true });
+      await be.setDoc("games/" + code + "/answers/" + n + "_" + be.uid, Object.assign({ q: n, uid: be.uid, choice: picked.i, team: me.team || "", ti: me.team ? (G.teams || []).indexOf(me.team) : -1, at: be.TS }, ms >= 0 ? { ms: ms } : {}), { createOnly: true });
       lsSet("ro-ans-" + code + "-" + n + "-" + be.uid, String(picked.i));
     } catch (e) {
       RO.toast(me && me.team ? "That answer did not get through. Time may be up, or this team is playing on another device." : "That answer did not get through. Time may be up.", "bad");
@@ -355,6 +366,13 @@
           h("div.notice", h("strong", "Locked in: " + RO.LETTERS[mine] + ". "), "Wait for the answer on the big screen."),
         ]);
       }
+      if (timeUp()) {
+        return frame([
+          questionCard(-1, false),
+          h("div.notice", { id: "time-up" }, h("strong", "Time's up. "), "Wait for the answer on the big screen."),
+        ]);
+      }
+      if (!shownAt[n]) shownAt[n] = performance.now();
       const ready = picked.q === n && picked.i >= 0;
       return frame([
         questionCard(-1, true),
@@ -405,7 +423,7 @@
       return RO.mount(root, lobbyInfo ? viewName() : viewCode());
     }
     // Skip rebuilds that would change nothing, so a selection is never interrupted mid-tap.
-    const key = G ? [G.phase, G.qIndex, Q ? Q.n : -1, board ? board.qIndex + ":" + (board.count || 0) : -1, G.qIndex >= 0 ? myAnswer(G.qIndex) : -1].join("|") : "none";
+    const key = G ? [G.phase, G.qIndex, Q ? Q.n : -1, board ? board.qIndex + ":" + (board.count || 0) : -1, G.qIndex >= 0 ? myAnswer(G.qIndex) : -1, G.phase === "question" && timeUp() ? "up" : ""].join("|") : "none";
     if (!force && key === sceneKey) return;
     sceneKey = key;
     RO.mount(root, viewGame());
@@ -413,6 +431,8 @@
   }
   function tick() {
     if (!G || G.phase !== "question" || !Q) return;
+    // Lock the answer buttons the moment the clock ends.
+    if (timeUp() && !document.getElementById("time-up") && myAnswer(G.qIndex) < 0) return render();
     const fill = document.getElementById("p-fill");
     if (!fill) return;
     const start = (G.starts || {})[G.qIndex];
@@ -450,6 +470,18 @@
     if (!me && fromLink) await findGame(fromLink);
     RO.keepAwake();
     RO.watchVersion();
+    // Tell the player at once when the phone loses its connection.
+    function netBar() {
+      const bar = document.getElementById("net-bar");
+      if (navigator.onLine) {
+        if (bar) bar.remove();
+      } else if (!bar) {
+        document.body.appendChild(h("div", { id: "net-bar", role: "alert" }, "No connection. Reconnecting…"));
+      }
+    }
+    window.addEventListener("online", netBar);
+    window.addEventListener("offline", netBar);
+    netBar();
     setInterval(tick, 200);
     render();
   }

@@ -25,7 +25,7 @@ The organizer opens `…/Resident-Olympics/host.html`. Players get the address f
 1. **Questions tab.** Add questions, each with an optional image, two to five choices, a time limit and a point value. Questions are stored in the browser on that device; keep a copy with **Online backup** or **Export file**.
 2. **Run a game tab.** Choose the scoring and, for a team game, list the team names. Open the lobby.
 3. **Lobby.** Put the host screen on the projector. Residents scan the code and enter a name. In a team game each team joins on one device and picks its team name.
-4. **Each question.** The clock runs, and when it reaches zero the answer is revealed automatically with the scoreboard beside it. The button under the clock reveals early: it reads **Stop the clock**, and changes to **Reveal the answer** once everyone has answered. Then **Next question**.
+4. **Each question.** The clock runs. At zero the phones lock, the host waits 1.5 seconds for answers still on their way from slow connections (no wait if everyone has answered), then reveals the answer with the scoreboard beside it. The button under the clock reveals early: it reads **Stop the clock**, and changes to **Reveal the answer** once everyone has answered. Then **Next question**.
 5. **Final result.** A podium on the big screen and on every phone, the full ranking, and **Download results** for a spreadsheet file.
 
 **End game now** sits at the top of the screen, beside **Exit to editor**, and asks for a second press.
@@ -34,7 +34,7 @@ If the host laptop or a phone reloads mid-game, it picks up where it left off.
 
 ## Scoring
 
-- **Correct plus speed:** a correct answer earns 1,000 points at the start of the clock, sliding to 500 at the buzzer, times the question's point value.
+- **Correct plus speed:** a correct answer earns 1,000 points at the start of the clock, sliding to 500 at the buzzer, times the question's point value. Each phone times its own answer, from the question appearing on it to the tap, so a slow connection does not cost speed points. The scoring accepts that time only within 2 seconds of what the server saw, so a phone cannot claim to be faster than that.
 - **Correct answers only:** a correct answer earns the question's point value. Ties go to whoever spent less time on their correct answers.
 - **Double points:** a question with a point value of 2 or more turns the big screen and the phones red and shows a pulsing ×2 badge.
 - **Teams:** one device per team and one scoreboard row per team, enforced by the database rules: only the device holding a team's claim can answer for it. If a team's device fails, an organizer types the takeover password on the replacement device; the old device is disconnected and the team keeps its score. This needs the current [`firestore.rules`](firestore.rules) published in Firebase.
@@ -44,6 +44,7 @@ If the host laptop or a phone reloads mid-game, it picks up where it left off.
 - The correct answer is never sent to phones until the host reveals it, and the database rules stop anyone answering twice, late, or for someone else.
 - Firebase's free plan is enough for one conference game. Each question image is sent to every phone, so keep images to what the question needs.
 - Rehearse once on the venue Wi-Fi with a few phones. Phones on mobile data work too.
+- A phone that loses its connection shows a red **No connection** bar. An answer tapped while offline is sent when the connection returns, and counts if it arrives within the 1.5-second grace after the buzzer.
 - Anyone who has the host address could open their own separate game, but cannot touch yours: a game belongs to the browser that opened it.
 
 ## Updating the site
